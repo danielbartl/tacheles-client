@@ -56,23 +56,23 @@ public final class MongoEventPublisher implements EventPublisher, AutoCloseable 
 
     @Override
     public void publish(BusinessEvent event) {
-        var document = new Document("specversion", event.specVersion()).append("source", event.source())
-            .append("id", event.id()).append("type", event.type()).append("time", Date.from(event.time()));
-        append(document, "tenantid", event.tenantId());
-        append(document, "actorid", event.actorId());
-        append(document, "applicationversion", event.applicationVersion());
+        var document = new Document("specversion", BusinessEvent.SPEC_VERSION).append("source", event.source().value())
+            .append("id", event.id().value()).append("type", event.type().value()).append("time", Date.from(event.time()));
+        if (event.customer() != null) {
+            document.append("tenantid", event.customer().value());
+        }
+        if (event.user() != null) {
+            document.append("actorid", event.user().value());
+        }
+        if (event.applicationVersion() != null) {
+            document.append("applicationversion", event.applicationVersion().value());
+        }
         try {
             collection.insertOne(document);
         } catch (MongoWriteException failure) {
             if (failure.getError().getCategory() != ErrorCategory.DUPLICATE_KEY) {
                 throw failure;
             }
-        }
-    }
-
-    private static void append(Document document, String field, String value) {
-        if (value != null) {
-            document.append(field, value);
         }
     }
 

@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.9.0 to release: the version comes from the tag, main stays on -SNAPSHOT.
+# Push a tag like v0.1.0 to release: the version comes from the tag, main stays on -SNAPSHOT.
 #
 # Needs the secrets MAVEN_CENTRAL_USERNAME / MAVEN_CENTRAL_PASSWORD (Sonatype Central Portal user token) and
 # GPG_PRIVATE_KEY / GPG_PASSPHRASE. The release is published right away; with the repository variable

@@ -85,7 +85,7 @@ class BackgroundPublisherTests {
     void givenADestinationThatRefusesOnce_whenPublishingTwice_thenTheSecondIsDelivered() {
         // given
         try (var publisher = new BackgroundPublisher(event -> {
-            if ("refused".equals(event.id())) {
+            if ("refused".equals(event.id().value())) {
                 throw new IllegalStateException("private detail");
             }
             stored.add(event);
@@ -188,6 +188,6 @@ class BackgroundPublisherTests {
     }
 
     private static BusinessEvent event(String id) {
-        return new BusinessEvent(id, "urn:test", "test.action", Instant.EPOCH, null, null, "1.0", null);
+        return new BusinessEvent(new EventId(id), new EventSource("urn:test"), new EventType("test.action"), Instant.EPOCH, null, null, null);
     }
 }
