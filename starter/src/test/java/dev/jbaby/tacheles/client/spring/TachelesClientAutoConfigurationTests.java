@@ -14,10 +14,13 @@ import io.cloudevents.CloudEvent;
 import io.cloudevents.core.builder.CloudEventBuilder;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.List;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 class TachelesClientAutoConfigurationTests {
 
@@ -38,15 +41,63 @@ class TachelesClientAutoConfigurationTests {
     }
 
     @Test
-    void givenOptInWithoutAConnection_whenTheApplicationStarts_thenItNamesTheMissingSetting() {
+    void givenOptInWithoutAConnection_whenTheApplicationStarts_thenItNamesTheMissingSettings() {
         // given
         var enabled = application.withPropertyValues("tacheles.client.enabled=true", "tacheles.client.collection=events");
 
         // when
         enabled.run(context -> {
             // then
-            assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("tacheles.client.uri is required");
+            assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("set either tacheles.client.table for PostgreSQL");
         });
+    }
+
+    @Test
+    void givenTwoPlacesForEvents_whenTheApplicationStarts_thenItRefuses() {
+        // given
+        var both = application.withPropertyValues("tacheles.client.enabled=true", "tacheles.client.table=events",
+            "tacheles.client.uri=mongodb://localhost/events", "tacheles.client.collection=events");
+
+        // when
+        both.run(context -> {
+            // then
+            assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("set either tacheles.client.table for PostgreSQL");
+        });
+    }
+
+    @Test
+    void givenATableButNoSingleDatabase_whenTheApplicationStarts_thenItExplainsWhatIsMissing() {
+        // given
+        var table = application.withPropertyValues("tacheles.client.enabled=true", "tacheles.client.table=tacheles_events");
+        var two = table.withBean("one", DataSource.class, DriverManagerDataSource::new)
+            .withBean("two", DataSource.class, DriverManagerDataSource::new);
+
+        for (var incomplete : List.of(table, two)) {
+            // when
+            incomplete.run(context -> {
+                // then
+                assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("exactly one DataSource");
+            });
+        }
+    }
+
+    @Test
+    void givenNoMongoDbDriver_whenTheApplicationStarts_thenItIsNamedOnlyIfNeeded() {
+        // given
+        var without = application.withClassLoader(new FilteredClassLoader("com.mongodb", "org.bson"));
+
+        // when
+        without.run(context -> {
+            // then
+            assertThat(context).hasSingleBean(TachelesClient.class);
+        });
+
+        // when
+        without.withPropertyValues("tacheles.client.enabled=true", "tacheles.client.uri=mongodb://localhost/events",
+            "tacheles.client.collection=events").run(context -> {
+                // then
+                assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("Add org.mongodb:mongodb-driver-sync");
+            });
     }
 
     @Test

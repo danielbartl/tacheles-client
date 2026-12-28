@@ -35,7 +35,7 @@ jobs:
       - name: Set version from tag
         run: mvn -B -ntp versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
 
-      # Runs the full build, the test with a real MongoDB included, before anything is uploaded.
+      # Runs the full build, the tests with real databases included, before anything is uploaded.
       - name: Build, test and deploy to Maven Central
         run: |
           if [ "${{ vars.CENTRAL_AUTO_PUBLISH }}" = "false" ]; then
