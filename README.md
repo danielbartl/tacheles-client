@@ -33,8 +33,6 @@ Not if your application already stores who did what and when. Tacheles can read 
 
 ## Spring Boot
 
-> The first version, 0.1.0, is not on Maven Central yet. It follows soon.
-
 ```xml
 <dependency>
     <groupId>dev.jbaby.tacheles</groupId>
