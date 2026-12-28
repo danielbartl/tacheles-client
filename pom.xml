@@ -48,6 +48,7 @@
         <module>client</module>
         <module>starter</module>
         <module>sample</module>
+        <module>sample/postgresql</module>
     </modules>
     <dependencyManagement>
         <dependencies>
@@ -201,7 +202,10 @@
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
-                            <excludeArtifacts><artifactId>tacheles-sample</artifactId></excludeArtifacts>
+                            <excludeArtifacts>
+                                <artifactId>tacheles-sample</artifactId>
+                                <artifactId>tacheles-sample-postgresql</artifactId>
+                            </excludeArtifacts>
                             <autoPublish>${central.autoPublish}</autoPublish>
                             <waitUntil>${central.waitUntil}</waitUntil>
                         </configuration>

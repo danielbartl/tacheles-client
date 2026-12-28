@@ -35,3 +35,4 @@ jobs:
           cache: maven
       - run: mvn -B -ntp -pl client,starter -am install
       - run: mvn -B -ntp -f sample/spring-boot-3 verify
+      - run: mvn -B -ntp -f sample/spring-boot-3 -Ppostgresql clean verify

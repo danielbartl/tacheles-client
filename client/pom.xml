@@ -9,7 +9,7 @@
     </parent>
     <artifactId>tacheles-client</artifactId>
     <name>Tacheles Client</name>
-    <description>Records business events for Tacheles from plain Java. Stores them in MongoDB or hands them to your own code.</description>
+    <description>Records business events for Tacheles from plain Java. Stores them in PostgreSQL or MongoDB, or hands them to your own code.</description>
     <dependencies>
         <!-- Only MongoEventPublisher needs the driver. Applications that use it add the driver themselves. -->
         <dependency>
@@ -41,6 +41,16 @@
         <dependency>
             <groupId>org.awaitility</groupId>
             <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

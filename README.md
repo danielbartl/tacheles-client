@@ -2,9 +2,9 @@
 
 Records what happened in your application, such as "invoice approved" or "export finished", so that [Tacheles](https://tacheleshq.com) can show which features your customers use.
 
-- **Your events stay with you.** They go into your own MongoDB or to your own code. This library sends nothing to anyone else.
+- **Your events stay with you.** They go into your own PostgreSQL or MongoDB, or to your own code. This library sends nothing to anyone else.
 - **An open standard.** Every event follows [CloudEvents](https://cloudevents.io), so other programs can read it too.
-- **Your users don't wait.** Events are stored in the background. If the database is down, your application goes on, and the log says how many events were lost.
+- **It fits your database.** With PostgreSQL, an action and its event are stored together or not at all. With MongoDB, events are stored in the background, so your users don't wait.
 
 This library is open source. Tacheles itself is a commercial product, and you don't need it to use the library.
 
@@ -24,7 +24,45 @@ Not if your application already stores who did what and when. Tacheles can read 
 </dependency>
 ```
 
-Nothing is stored until you turn it on:
+Nothing is stored until you turn it on. Choose one of the two databases:
+
+### PostgreSQL
+
+The events go into the database that your application already uses. Create this table, for example with Flyway or Liquibase:
+
+```sql
+create table tacheles_events (
+    source text not null,
+    event_id text not null,
+    event_type text not null,
+    happened_at timestamptz not null,
+    customer_id text,
+    user_id text,
+    application_version text,
+    primary key (source, event_id)
+);
+
+create index tacheles_events_time on tacheles_events (happened_at);
+```
+
+```properties
+tacheles.client.enabled=true
+tacheles.client.table=tacheles_events
+```
+
+**An event belongs to the transaction in which you record it.** If the transaction fails, there is no event. If the event can't be stored, the transaction fails too. That's why the application checks the table when it starts. In a transaction that only reads, or without one, the event is stored at once.
+
+The [sample](sample/postgresql/src/main/java/dev/jbaby/tacheles/sample/postgresql) uses JPA. It works the same way with JDBC.
+
+### MongoDB
+
+Create the index that refuses a second copy of an event, and use an account that may only insert into this collection:
+
+```js
+db.events.createIndex({source: 1, id: 1}, {unique: true})
+```
+
+Add `org.mongodb:mongodb-driver-sync` if your application doesn't use MongoDB yet. Then set:
 
 ```properties
 tacheles.client.enabled=true
@@ -32,7 +70,11 @@ tacheles.client.uri=${EVENTS_URI}
 tacheles.client.collection=events
 ```
 
-Then record an event after the action has succeeded:
+The starter uses its own connection and leaves the MongoDB client of your application alone. The events are stored in the background. If the database is down, your application goes on, and the log says how many events were lost. The [sample](sample/src/main/java/dev/jbaby/tacheles/sample) is a small application that you can run.
+
+### Record events
+
+Record an event after the action has succeeded:
 
 ```java
 @Service
@@ -47,7 +89,8 @@ class Invoices {
         this.tacheles = tacheles;
     }
 
-    void approve(Invoice invoice, User user) {
+    @Transactional
+    public void approve(Invoice invoice, User user) {
         // … approve the invoice, then:
         tacheles.event(INVOICES, APPROVED)
             .id(new EventId("approval-" + invoice.number()))
@@ -74,24 +117,27 @@ A blank value is refused with an exception. If a customer or a user can be missi
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `tacheles.client.enabled` | `false` | Whether events are stored |
-| `tacheles.client.uri` | | Connection string that names the database. It holds the password, so supply it as a secret |
-| `tacheles.client.collection` | | Collection for the events |
-| `tacheles.client.queue-capacity` | `1000` | How many events may wait. Further ones are lost and counted |
-| `tacheles.client.timeout` | `5s` | How long storing an event may take, and how long the application waits for queued events when it stops |
-
-The starter uses its own connection and leaves the MongoDB client of your application alone. The [sample](sample/src/main/java/dev/jbaby/tacheles/sample) is a small application that you can run.
-
-## Prepare MongoDB
-
-Create the index that refuses a second copy of an event, and use an account that may only insert into this collection:
-
-```js
-db.events.createIndex({source: 1, id: 1}, {unique: true})
-```
+| `tacheles.client.table` | | PostgreSQL: the table for the events |
+| `tacheles.client.uri` | | MongoDB: connection string that names the database. It holds the password, so supply it as a secret |
+| `tacheles.client.collection` | | MongoDB: collection for the events |
+| `tacheles.client.queue-capacity` | `1000` | MongoDB: how many events may wait. Further ones are lost and counted |
+| `tacheles.client.timeout` | `5s` | MongoDB: how long storing an event may take, and how long the application waits for queued events when it stops |
 
 ## Plain Java
 
-Use `dev.jbaby.tacheles:tacheles-client` and add `org.mongodb:mongodb-driver-sync` yourself:
+Use `dev.jbaby.tacheles:tacheles-client` and add the driver of your database yourself.
+
+**PostgreSQL**, with your `DataSource`:
+
+```java
+var tacheles = new TachelesClient(new JdbcEventPublisher(dataSource, "tacheles_events"));
+tacheles.event(new EventSource("/invoices"), new EventType("invoice.approved"))
+    .customer(new EventCustomer("10044")).user(new EventUser("17")).record();
+```
+
+Each event is stored at once. To store it in your own transaction, pass your connection: `new TachelesClient(event -> publisher.publish(connection, event))`.
+
+**MongoDB:**
 
 ```java
 var store = MongoEventPublisher.connect(uri, "events", Duration.ofSeconds(5));
@@ -104,19 +150,7 @@ try (var publisher = new BackgroundPublisher(store, 1000, Duration.ofSeconds(5))
 
 ## Another database
 
-The library itself writes to MongoDB only. For any other destination, implement `EventPublisher`, which has one method. In Spring Boot, declare it as a bean, and it replaces the built-in one. For PostgreSQL:
-
-```java
-@Bean
-EventPublisher events(JdbcTemplate jdbc) {
-    return event -> jdbc.update("insert into events (source, id, type, happened_at, customer_id, user_id) "
-            + "values (?, ?, ?, ?, ?, ?) on conflict do nothing",
-        event.source().value(), event.id().value(), event.type().value(), event.time().atOffset(ZoneOffset.UTC),
-        event.customer() == null ? null : event.customer().value(), event.user() == null ? null : event.user().value());
-}
-```
-
-This one runs in the transaction of the caller, so an action and its event are stored together or not at all.
+Implement `EventPublisher`, which has one method. In Spring Boot, declare it as a bean, and it replaces the built-in ones.
 
 ## The official SDK of CloudEvents
 
@@ -124,7 +158,9 @@ If you already build events with the [Java SDK of CloudEvents](https://github.co
 
 ## Good to know
 
-- **Delivery is best effort.** With the built-in publisher, events can be lost when the process ends suddenly or the database is away for long. If every event counts, store it in the transaction of the action, as shown above.
+- **With MongoDB, delivery is best effort.** Events can be lost when the process ends suddenly or the database is away for long.
+- **After a commit:** if you record an event in a listener that runs after the commit, such as `@TransactionalEventListener`, give it a transaction of its own with `REQUIRES_NEW`. Spring recommends this for everything that such a listener stores.
+- **Reading with Tacheles:** the PostgreSQL table has the names that Tacheles expects, so it needs no view. Give Tacheles an account that may only read this table.
 - **Personal data:** store IDs instead of names, and leave out what nobody needs.
 
 | Tacheles Client | Java | Spring Boot |
@@ -139,6 +175,6 @@ Please [open an issue](https://github.com/danielbartl/tacheles-client/issues). I
 
 ## Build it
 
-`mvn verify` needs Java 17 and Docker, because the sample is tested with a real MongoDB.
+`mvn verify` needs Java 17 and Docker, because the tests use a real PostgreSQL and a real MongoDB.
 
 [Apache License 2.0](LICENSE). The name Tacheles is not part of the license.

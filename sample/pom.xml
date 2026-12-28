@@ -9,12 +9,16 @@
     </parent>
     <artifactId>tacheles-sample</artifactId>
     <name>Tacheles Sample</name>
-    <description>An invented invoice service that records its exports. It is not published.</description>
+    <description>An invented invoice service that records its exports in MongoDB. It is not published.</description>
     <dependencies>
         <dependency>
             <groupId>dev.jbaby.tacheles</groupId>
             <artifactId>tacheles-spring-boot-starter</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
