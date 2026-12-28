@@ -6,7 +6,26 @@ Records what happened in your application, such as "invoice approved" or "export
 - **An open standard.** Every event follows [CloudEvents](https://cloudevents.io), so other programs can read it too.
 - **It fits your database.** With PostgreSQL, an action and its event are stored together or not at all. With MongoDB, events are stored in the background, so your users don't wait.
 
-This library is open source. Tacheles itself is a commercial product, and you don't need it to use the library.
+## What Tacheles shows you
+
+This library only records events. Tacheles turns them into answers for the people who decide what to build next:
+
+<table>
+  <tr>
+    <th width="33%">Did the release reach its goal?</th>
+    <th width="33%">Which customers are quietly leaving?</th>
+    <th width="33%">Where do customers give up?</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/goal.webp" alt="A curve of the customers who used abandoned cart emails since a change. It passes the goal of 80 customers on 11 November and ends at 97."></td>
+    <td valign="top"><img src="docs/risk.webp" alt="3 of 209 regular customers are at risk. Blanda Flowers had 96 events, was 392, and no longer uses five features. Schumm Lamps had 54, was 233."></td>
+    <td valign="top"><img src="docs/steps.webp" alt="49 of 167 customers, 29 percent, did all steps within 30 days. 167 imported products, 70 of them used AI product texts, and 49 created discount codes after that. Most stopped after the product import: 61 customers."></td>
+  </tr>
+</table>
+
+It runs on your own servers and reads your events with an account that can't change anything. **[Try the demo](https://demo.tacheleshq.com)** with an invented shop platform, or read more at [tacheleshq.com](https://tacheleshq.com).
+
+The library is free and open source. Tacheles itself is a commercial product, and you don't need it to use the library.
 
 ## Do you need it?
 
