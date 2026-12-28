@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.jbaby.tacheles.client.BackgroundPublisher;
 import dev.jbaby.tacheles.client.BusinessEvent;
 import dev.jbaby.tacheles.client.CloudEventClient;
+import dev.jbaby.tacheles.client.EventId;
 import dev.jbaby.tacheles.client.EventPublisher;
+import dev.jbaby.tacheles.client.EventSource;
+import dev.jbaby.tacheles.client.EventType;
 import dev.jbaby.tacheles.client.TachelesClient;
 import io.cloudevents.CloudEvent;
 import io.cloudevents.core.builder.CloudEventBuilder;
 import java.net.URI;
-import java.time.Instant;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -31,7 +33,7 @@ class TachelesClientAutoConfigurationTests {
             // then
             assertThat(context).hasSingleBean(TachelesClient.class);
             assertThat(context.getBean(EventPublisher.class)).isNotInstanceOf(BackgroundPublisher.class);
-            assertThat(record(context.getBean(TachelesClient.class)).id()).isNotBlank();
+            assertThat(record(context.getBean(TachelesClient.class)).id()).isNotNull();
         });
     }
 
@@ -90,7 +92,7 @@ class TachelesClientAutoConfigurationTests {
             context.getBean(CloudEventClient.class).publish(event);
 
             // then
-            assertThat(sink).extracting(BusinessEvent::id).containsExactly("1");
+            assertThat(sink).extracting(BusinessEvent::id).containsExactly(new EventId("1"));
         });
     }
 
@@ -107,6 +109,6 @@ class TachelesClientAutoConfigurationTests {
     }
 
     private static BusinessEvent record(TachelesClient client) {
-        return client.record(null, "urn:sample", "test.action", Instant.EPOCH, null, null, null);
+        return client.event(new EventSource("urn:sample"), new EventType("test.action")).record();
     }
 }

@@ -14,13 +14,13 @@ Not if your application already stores who did what and when. Tacheles can read 
 
 ## Spring Boot
 
-> The first version, 0.9.0, is not on Maven Central yet. It follows soon.
+> The first version, 0.1.0, is not on Maven Central yet. It follows soon.
 
 ```xml
 <dependency>
     <groupId>dev.jbaby.tacheles</groupId>
     <artifactId>tacheles-spring-boot-starter</artifactId>
-    <version>0.9.0</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
@@ -38,6 +38,9 @@ Then record an event after the action has succeeded:
 @Service
 class Invoices {
 
+    private static final EventSource INVOICES = new EventSource("/invoices");
+    private static final EventType APPROVED = new EventType("invoice.approved");
+
     private final TachelesClient tacheles;
 
     Invoices(TachelesClient tacheles) {
@@ -46,20 +49,27 @@ class Invoices {
 
     void approve(Invoice invoice, User user) {
         // … approve the invoice, then:
-        tacheles.record("approval-" + invoice.number(), "/invoices", "invoice.approved",
-            Instant.now(), user.customerId(), user.id(), null);
+        tacheles.event(INVOICES, APPROVED)
+            .id(new EventId("approval-" + invoice.number()))
+            .customer(new EventCustomer(user.customerId()))
+            .user(new EventUser(user.id()))
+            .record();
     }
 }
 ```
 
+Every value has a type of its own, so the compiler notices when the customer and the user are mixed up. Only the source and the type are required.
+
 | Value | Meaning |
 | --- | --- |
-| `id` | Identifies the event together with the source. Use one you already have, or `null` for a random one. An event sent twice with the same ID counts once |
-| `source` | The part of your application |
-| `type` | What happened |
-| `time` | When it happened |
-| `tenantId`, `actorId` | The customer and the user, or `null`. Use IDs rather than names or email addresses |
-| `applicationVersion` | Optional |
+| `EventSource` | The part of your application |
+| `EventType` | What happened |
+| `EventId` | Identifies the event together with the source. Use one you already have, so that an event sent twice counts once. Without one, it gets a random ID |
+| `EventCustomer`, `EventUser` | The customer and the user. Use IDs rather than names or email addresses |
+| `ApplicationVersion` | The version of your application |
+| `time(…)` | When it happened. Without it, the moment of recording |
+
+A blank value is refused with an exception. If a customer or a user can be missing, for example for an administrator, use `EventCustomer.ofNullable(…)`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -87,7 +97,8 @@ Use `dev.jbaby.tacheles:tacheles-client` and add `org.mongodb:mongodb-driver-syn
 var store = MongoEventPublisher.connect(uri, "events", Duration.ofSeconds(5));
 try (var publisher = new BackgroundPublisher(store, 1000, Duration.ofSeconds(5))) {
     var tacheles = new TachelesClient(publisher);
-    tacheles.record(null, "/invoices", "invoice.approved", Instant.now(), "10044", "17", null);
+    tacheles.event(new EventSource("/invoices"), new EventType("invoice.approved"))
+        .customer(new EventCustomer("10044")).user(new EventUser("17")).record();
 }
 ```
 
@@ -100,7 +111,8 @@ The library itself writes to MongoDB only. For any other destination, implement 
 EventPublisher events(JdbcTemplate jdbc) {
     return event -> jdbc.update("insert into events (source, id, type, happened_at, customer_id, user_id) "
             + "values (?, ?, ?, ?, ?, ?) on conflict do nothing",
-        event.source(), event.id(), event.type(), event.time().atOffset(ZoneOffset.UTC), event.tenantId(), event.actorId());
+        event.source().value(), event.id().value(), event.type().value(), event.time().atOffset(ZoneOffset.UTC),
+        event.customer() == null ? null : event.customer().value(), event.user() == null ? null : event.user().value());
 }
 ```
 
@@ -117,7 +129,7 @@ If you already build events with the [Java SDK of CloudEvents](https://github.co
 
 | Tacheles Client | Java | Spring Boot |
 | --- | --- | --- |
-| 0.9 | 17 or later | 3.5 and 4.2 |
+| 0.1 | 17 or later | 3.5 and 4.2 |
 
 Until version 1.0, names can still change between versions.
 

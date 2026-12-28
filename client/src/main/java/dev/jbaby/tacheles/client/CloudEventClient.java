@@ -25,9 +25,10 @@ public final class CloudEventClient {
      */
     public BusinessEvent publish(CloudEvent event) {
         var time = event.getTime();
-        var published = new BusinessEvent(event.getId(), event.getSource().toString(), event.getType(),
-            time == null ? Instant.now() : time.toInstant(), text(event, "tenantid"), text(event, "actorid"),
-            event.getSpecVersion().toString(), text(event, "applicationversion"));
+        var published = new BusinessEvent(new EventId(event.getId()), new EventSource(event.getSource().toString()),
+            new EventType(event.getType()), time == null ? Instant.now() : time.toInstant(),
+            EventCustomer.ofNullable(text(event, "tenantid")), EventUser.ofNullable(text(event, "actorid")),
+            ApplicationVersion.ofNullable(text(event, "applicationversion")));
         publisher.publish(published);
         return published;
     }
